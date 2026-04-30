@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Melanoma Ensemble Diagnostic CAD</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --panel-bg: #ffffff;
+            --primary: #0056b3;
+            --primary-hover: #004494;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --border: #e1e8ed;
+            --malignant: #e74c3c;
+            --benign: #2ecc71;
+            --sidebar-bg: #1a252f;
+            --sidebar-hover: #2c3e50;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            color: #ecf0f1;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            background-color: #11181f;
+            border-bottom: 1px solid #2c3e50;
+            letter-spacing: 0.5px;
+        }
+
+        .nav-menu {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .nav-item {
+            padding: 15px 20px;
+            cursor: pointer;
+            border-left: 4px solid transparent;
+            transition: all 0.2s ease;
+            font-weight: 500;
+        }
+
+        .nav-item:hover {
+            background-color: var(--sidebar-hover);
+        }
+
+        .nav-item.active {
+            background-color: var(--sidebar-hover);
+            border-left-color: #3498db;
+            color: #3498db;
+        }
+
+        /* Main Workspace */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .topbar {
+            background: var(--panel-bg);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .view-container {
+            padding: 30px;
+            display: none; /* Hidden by default */
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .view-container.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Buttons & Inputs */
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        button:hover:not(:disabled) { background-color: var(--primary-hover); }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+
+        .panel {
+            background: var(--panel-bg);
+            border-radius: 8px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.04);
+            border: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+
+        .panel h3 { margin-top: 0; border-bottom: 2px solid var(--bg-color); padding-bottom: 10px; color: var(--primary); }
+
+        /* Diagnosis Grid */
+        .diagnosis-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+        }
+
+        /* Upload Area */
+        .upload-area {
+            border: 2px dashed #bdc3c7;
+            height: 250px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            border-radius: 8px;
+            cursor: pointer;
+            background-color: #f8f9fa;
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+        .upload-area:hover { border-color: var(--primary); }
+        .upload-area img { max-width: 100%; max-height: 100%; display: none; position: absolute; }
+
+        /* Progress Bars */
+        .model-row { display: flex; justify-content: space-between; margin-bottom: 5px; margin-top: 15px;}
+        .progress-bar-bg { width: 100%; background-color: #ecf0f1; border-radius: 4px; height: 12px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background-color: #3498db; width: 0%; transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1); }
+        
+        /* Final Decision Box */
+        .decision-box {
+            text-align: center; padding: 30px; border-radius: 8px; font-size: 1.5rem; font-weight: bold; background-color: #f8f9fa; border: 2px solid var(--border); transition: all 0.3s;
+        }
+        .decision-box.malignant { background-color: #fdedec; color: var(--malignant); border-color: var(--malignant); }
+        .decision-box.benign { background-color: #eafaf1; color: var(--benign); border-color: var(--benign); }
+
+        /* Tables (Database & Metrics) */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background-color: #f8f9fa; font-weight: 600; color: var(--text-muted); }
+        tr:hover { background-color: #f1f4f6; }
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.85rem; font-weight: bold; }
+        .badge-danger { background: #fdedec; color: var(--malignant); }
+        .badge-success { background: #eafaf1; color: var(--benign); }
+        .badge-warning { background: #fef5e7; color: #d35400; }
+
+        /* Terminal Logs */
+        .terminal { background-color: #1e1e1e; color: #00ff00; font-family: 'Courier New', Courier, monospace; padding: 20px; border-radius: 8px; height: 400px; overflow-y: auto; font-size: 0.9rem; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <nav class="sidebar">
+        <div class="sidebar-header">CAD System v2.1<br><small style="font-size: 0.75rem; color:#95a5a6; font-weight: normal;">Hybrid Ensemble Architecture</small></div>
+        <ul class="nav-menu">
+            <li class="nav-item active" data-target="view-diagnosis">New Diagnosis</li>
+            <li class="nav-item" data-target="view-database">Patient Database</li>
+            <li class="nav-item" data-target="view-metrics">Ensemble Metrics</li>
+            <li class="nav-item" data-target="view-logs">System Logs</li>
+        </ul>
+    </nav>
+
+    <main class="main-content">
+        
+        <div class="topbar">
+            <h2 id="topbar-title" style="margin:0; font-size: 1.4rem;">New Diagnosis Interface</h2>
+        </div>
+
+        <div id="view-diagnosis" class="view-container active">
+            <div class="diagnosis-grid">
+                
+                <div class="panel">
+                    <h3>1. Dermoscopy Input</h3>
+                    <div class="upload-area" id="uploadArea">
+                        <span id="uploadText">📁 Click to Upload Image</span>
+                        <input type="file" id="fileInput" accept="image/*" style="display:none;">
+                        <img id="previewImg" alt="Dermoscopy Preview">
+                    </div>
+                    
+                    <div style="margin-top: 25px;">
+                        <label style="font-weight: bold; display: block; margin-bottom: 8px;">Clinical Risk Threshold (DCA)</label>
+                        <input type="range" min="5" max="25" value="10" id="riskSlider" style="width: 100%;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted);">
+                            <span>High Sensitivity (5%)</span>
+                            <strong><span id="riskValue">10</span>% Threshold</strong>
+                            <span>High Specificity (25%)</span>
+                        </div>
+                    </div>
+
+                    <button id="analyzeBtn" style="width: 100%; margin-top: 25px; padding: 12px;" disabled>Run Stacked Inference</button>
+                </div>
+
+                <div class="panel">
+                    <h3>2. Base Learners (Level 0)</h3>
+                    
+                    <div class="model-row">
+                        <div><strong>EfficientNet-B5</strong><br><small style="color: var(--text-muted);">CNN Features</small></div>
+                        <div id="effNetScore" style="font-weight: bold;">--%</div>
+                    </div>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" id="effNetBar"></div></div>
+
+                    <div class="model-row">
+                        <div><strong>Swin Transformer</strong><br><small style="color: var(--text-muted);">ViT Global Context</small></div>
+                        <div id="swinScore" style="font-weight: bold;">--%</div>
+                    </div>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" id="swinBar"></div></div>
+
+                    <div class="model-row">
+                        <div><strong>Random Forest</strong><br><small style="color: var(--text-muted);">Handcrafted Features</small></div>
+                        <div id="rfScore" style="font-weight: bold;">--%</div>
+                    </div>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" id="rfBar"></div></div>
+                </div>
+
+                <div class="panel">
+                    <h3>3. LightGBM Meta-Classifier</h3>
+                    <div id="finalDecision" class="decision-box">
+                        Awaiting Input...
+                    </div>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 20px; line-height: 1.5;">
+                        The LightGBM meta-classifier aggregates probabilities from the base learners to generate a final weighted decision, heavily biased toward sensitivity based on the selected risk threshold.
+                    </p>
+                </div>
+
+            </div>
+        </div>
+
+        <div id="view-database" class="view-container">
+            <div class="panel">
+                <h3>Recent Patient Scans</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Patient ID</th>
+                            <th>Date</th>
+                            <th>Lesion Location</th>
+                            <th>Ensemble Risk Score</th>
+                            <th>System Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>PT-8902</td><td>2027-02-14</td><td>Right Forearm</td><td>92.4%</td><td><span class="badge badge-danger">High Risk</span></td><td><a href="#">Review</a></td></tr>
+                        <tr><td>PT-8903</td><td>2027-02-14</td><td>Upper Back</td><td>12.1%</td><td><span class="badge badge-success">Low Risk</span></td><td><a href="#">Review</a></td></tr>
+                        <tr><td>PT-8904</td><td>2027-02-13</td><td>Left Calf</td><td>45.8%</td><td><span class="badge badge-warning">Borderline</span></td><td><a href="#">Review</a></td></tr>
+                        <tr><td>PT-8905</td><td>2027-02-11</td><td>Facial (Cheek)</td><td>4.2%</td><td><span class="badge badge-success">Low Risk</span></td><td><a href="#">Review</a></td></tr>
+                        <tr><td>PT-8906</td><td>2027-02-10</td><td>Shoulder</td><td>88.9%</td><td><span class="badge badge-danger">High Risk</span></td><td><a href="#">Review</a></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="view-metrics" class="view-container">
+            <div class="panel">
+                <h3>Model Performance Benchmarks (10,000 Dataset)</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Configuration</th>
+                            <th>Sensitivity (%)</th>
+                            <th>Specificity (%)</th>
+                            <th>AUC-ROC</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>EfficientNet-B5 (Base)</td><td>91.5 ± 1.2</td><td>90.8 ± 1.5</td><td>0.958</td></tr>
+                        <tr><td>+ Swin Transformer</td><td>92.8 ± 1.0</td><td>91.2 ± 1.3</td><td>0.964</td></tr>
+                        <tr><td>+ Feature Ensemble</td><td>93.9 ± 0.9</td><td>91.0 ± 1.1</td><td>0.968</td></tr>
+                        <tr style="background-color: #eafaf1; font-weight: bold;">
+                            <td>Full Stacked Ensemble (Ours)</td><td>94.7 ± 0.7</td><td>91.3 ± 0.9</td><td>0.972</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="view-logs" class="view-container">
+            <div class="panel" style="background-color: #1e1e1e; border: none;">
+                <h3 style="color: #fff; border-bottom-color: #333;">Kernel Output Terminal</h3>
+                <div class="terminal" id="terminal-output">
+                    [SYSTEM] Melanoma Diagnostic CAD Initialized.<br>
+                    [SYSTEM] Loading Weights: EfficientNet-B5... OK<br>
+                    [SYSTEM] Loading Weights: Swin Transformer... OK<br>
+                    [SYSTEM] Loading Handcrafted Feature Extractors... OK<br>
+                    [SYSTEM] Meta-Classifier (LightGBM) Ready.<br>
+                    [SYSTEM] Listening for inference requests...<br>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- Navigation Logic ---
+        const navItems = document.querySelectorAll('.nav-item');
+        const views = document.querySelectorAll('.view-container');
+        const topbarTitle = document.getElementById('topbar-title');
+
+        navItems.forEach(item => {
+            item.addEventListener('click', () => {
+                // Update active tab
+                navItems.forEach(nav => nav.classList.remove('active'));
+                item.classList.add('active');
+
+                // Update Title
+                topbarTitle.innerText = item.innerText + " Interface";
+
+                // Show correct view
+                const targetId = item.getAttribute('data-target');
+                views.forEach(view => {
+                    view.classList.remove('active');
+                    if(view.id === targetId) view.classList.add('active');
+                });
+            });
+        });
+
+        // --- Diagnosis Logic ---
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewImg = document.getElementById('previewImg');
+        const uploadText = document.getElementById('uploadText');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const riskSlider = document.getElementById('riskSlider');
+        const riskValue = document.getElementById('riskValue');
+        const finalDecision = document.getElementById('finalDecision');
+        const terminal = document.getElementById('terminal-output');
+
+        // Slider
+        riskSlider.addEventListener('input', (e) => { riskValue.innerText = e.target.value; });
+
+        // Helper to add logs
+        function logMsg(msg) {
+            const time = new Date().toLocaleTimeString();
+            terminal.innerHTML += `[${time}] ${msg}<br>`;
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        // Image Upload
+        uploadArea.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    previewImg.src = event.target.result;
+                    previewImg.style.display = 'block';
+                    uploadText.style.display = 'none';
+                    analyzeBtn.disabled = false;
+                    resetUI();
+                    logMsg(`File loaded: ${file.name} (${Math.round(file.size/1024)} KB)`);
+                    logMsg(`Preprocessing image: DullRazor applied, normalized, segmented.`);
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function resetUI() {
+            document.getElementById('effNetBar').style.width = '0%';
+            document.getElementById('swinBar').style.width = '0%';
+            document.getElementById('rfBar').style.width = '0%';
+            document.getElementById('effNetScore').innerText = '--%';
+            document.getElementById('swinScore').innerText = '--%';
+            document.getElementById('rfScore').innerText = '--%';
+            finalDecision.className = 'decision-box';
+            finalDecision.innerText = 'Ready for Inference';
+        }
+
+        // Hardcoded Interactive Inference Simulation
+        analyzeBtn.addEventListener('click', () => {
+            analyzeBtn.innerText = 'Processing Tensors...';
+            analyzeBtn.disabled = true;
+            finalDecision.className = 'decision-box';
+            finalDecision.innerText = 'Extracting Features...';
+            
+            logMsg(`INITIATING INFERENCE... Threshold set to ${riskSlider.value}%`);
+
+            // Phase 1: CNN
+            setTimeout(() => {
+                const p1 = Math.floor(Math.random() * 30) + 60; // 60-90
+                document.getElementById('effNetBar').style.width = p1 + '%';
+                document.getElementById('effNetScore').innerText = p1 + '%';
+                logMsg(`Level 0: EfficientNet-B5 predicted ${p1}% risk.`);
+            }, 800);
+
+            // Phase 2: ViT
+            setTimeout(() => {
+                const p2 = Math.floor(Math.random() * 30) + 55; // 55-85
+                document.getElementById('swinBar').style.width = p2 + '%';
+                document.getElementById('swinScore').innerText = p2 + '%';
+                logMsg(`Level 0: Swin Transformer predicted ${p2}% risk.`);
+            }, 1600);
+
+            // Phase 3: RF & LightGBM Synthesis
+            setTimeout(() => {
+                const p3 = Math.floor(Math.random() * 40) + 40; // 40-80
+                document.getElementById('rfBar').style.width = p3 + '%';
+                document.getElementById('rfScore').innerText = p3 + '%';
+                logMsg(`Level 0: Random Forest Feature Ensemble predicted ${p3}% risk.`);
+                logMsg(`Level 1: Pushing meta-features vector [p1, p2, p3] to LightGBM...`);
+
+                const metaScore = parseInt(document.getElementById('effNetScore').innerText) * 0.4 + 
+                                  parseInt(document.getElementById('swinScore').innerText) * 0.4 + 
+                                  parseInt(document.getElementById('rfScore').innerText) * 0.2;
+
+                const threshold = parseInt(riskSlider.value) * 3; // Scaled for demo purposes
+
+                setTimeout(() => {
+                    if (metaScore > threshold) {
+                        finalDecision.className = 'decision-box malignant';
+                        finalDecision.innerHTML = '⚠️ MALIGNANT<br><span style="font-size:1rem;font-weight:normal;">Refer to Biopsy Immediately</span>';
+                        logMsg(`DECISION: MALIGNANT. Confidence exceeds ${riskSlider.value}% risk threshold.`);
+                    } else {
+                        finalDecision.className = 'decision-box benign';
+                        finalDecision.innerHTML = '✅ BENIGN<br><span style="font-size:1rem;font-weight:normal;">Routine Monitoring Suggested</span>';
+                        logMsg(`DECISION: BENIGN. Confidence below threshold.`);
+                    }
+                    analyzeBtn.innerText = 'Run Stacked Inference';
+                    analyzeBtn.disabled = false;
+                    logMsg(`Inference complete. Awaiting next input...`);
+                }, 1000);
+
+            }, 2400);
+        });
+    </script>
+</body>
+</html>

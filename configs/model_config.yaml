@@ -1,0 +1,24 @@
+# configs/model_config.yaml
+
+data:
+  train_csv: "data/processed/train_labels.csv"
+  image_dir: "data/processed/images/"
+  input_size: 384
+  batch_size: 16
+
+training:
+  epochs: 50
+  learning_rate: 0.0001
+  focal_loss:
+    alpha: 0.75
+    gamma: 2.0
+
+ensemble:
+  rf_n_estimators: 100
+  lightgbm:
+    n_estimators: 200
+    max_depth: 5
+    learning_rate: 0.05
+
+clinical_thresholds:
+  default_risk_cutoff: 0.10  # 10% risk threshold for biopsy referral

@@ -1,0 +1,18 @@
+development:
+  host: "127.0.0.1"
+  port: 8000
+  workers: 1
+  reload: true
+  log_level: "debug"
+  cors_origins:
+    - "http://localhost:80"
+    - "http://localhost:3000"
+
+production:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 4
+  reload: false
+  log_level: "info"
+  cors_origins:
+    - "https://your-medical-app-domain.com"
